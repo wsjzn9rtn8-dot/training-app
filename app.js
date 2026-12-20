@@ -114,7 +114,7 @@ let current = 'heute';
 function render() {
   $('#title').textContent = titles[current];
   $('#view').innerHTML = views[current]();
-  document.querySelectorAll('.tabbar button').forEach(b => b.classList.toggle('active', b.dataset.tab === current));
+  document.querySelectorAll('.tabbar button').forEach(b => b.classList.toggle('active', b.dataset.tab === (current === 'motivator' ? 'heute' : current)));
 }
 
 document.querySelector('.tabbar').addEventListener('click', e => {

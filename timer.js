@@ -35,7 +35,7 @@ function buildSeq(t) {
   if (t.cool) s.push({ type: 'cool', dur: t.cool, c: t.circles });
   return s;
 }
-const phaseName = p => p.type === 'work' ? (state.timer.names[p.c - 1] || PHASE.work.label) : PHASE[p.type].label;
+const phaseName = p => p.type === 'work' ? (((run && run.cfg) || state.timer).names?.[p.c - 1] || PHASE.work.label) : PHASE[p.type].label;
 
 // ---------- Einstellungen ----------
 views.timer = () => {
@@ -80,7 +80,7 @@ document.addEventListener('click', e => {
   if (pr) { state.timer = { ...T_DEFAULT, ...structuredClone(state.presets[pr.dataset.preset].t), sound: state.timer.sound }; save(); render(); return; }
   const pd = e.target.closest('[data-pdel]');
   if (pd) { state.presets.splice(+pd.dataset.pdel, 1); save(); render(); return; }
-  if (e.target.closest('#t-start')) startTimer();
+  if (e.target.closest('#t-start')) startTimer(state.timer);
 });
 document.addEventListener('input', e => {
   if (e.target.dataset.name !== undefined) { state.timer.names[+e.target.dataset.name] = e.target.value; save(); }
@@ -120,10 +120,10 @@ document.addEventListener('visibilitychange', () => { if (run && document.visibi
 let run = null, tickId = null;
 const ov = document.getElementById('run');
 
-function startTimer() {
+function startTimer(cfg = state.timer) {
   unlockAudio(); keepAwake();
-  const seq = buildSeq(state.timer);
-  run = { seq, i: 0, paused: false, remMs: seq[0].dur * 1000, lastSec: seq[0].dur };
+  const seq = buildSeq(cfg);
+  run = { cfg, seq, i: 0, paused: false, remMs: seq[0].dur * 1000, lastSec: seq[0].dur };
   run.endAt = performance.now() + run.remMs;
   ov.hidden = false; document.body.classList.add('running');
   clearInterval(tickId); tickId = setInterval(tick, 100); paint();
@@ -145,7 +145,7 @@ function tick() {
   while (rem <= 0 && run.i < run.seq.length) { // Phasenwechsel (holt auch nach, falls das iPhone kurz gesperrt war)
     if (!changed) beep(true);
     changed = true; run.i++;
-    if (run.i >= run.seq.length) { run.paused = true; window.onTimerDone?.(); break; }
+    if (run.i >= run.seq.length) { run.paused = true; window.onTimerDone?.(run.cfg); break; }
     run.endAt += run.seq[run.i].dur * 1000; rem = run.endAt - now;
     run.lastSec = run.seq[run.i].dur;
   }
@@ -163,13 +163,13 @@ function paint() {
   const totalLeft = done ? 0 : sec + seq.slice(i + 1).reduce((a, x) => a + x.dur, 0);
   const cur = seq.slice(i).find(x => x.type === 'work');
   const roundsLeft = cur ? seq.slice(i).filter(x => x.type === 'work' && x.c === cur.c).length : 0;
-  const t = state.timer;
+  const t = run.cfg;
 
   ov.querySelector('.run-main').style.cssText = `background:${ph.bg};color:${ph.fg}`;
   ov.querySelector('.run-label').textContent = done ? ph.label : phaseName(p);
   ov.querySelector('.run-sub').textContent = done ? 'Gut gemacht 💪'
     : p.type === 'prep' ? 'Gleich geht’s los'
-    : `Zirkel ${p.c}/${t.circles}` + (p.r ? ` · Runde ${p.r}/${t.rounds}` : '');
+    : [t.circles > 1 ? `Zirkel ${p.c}/${t.circles}` : '', p.r && t.rounds > 1 ? `Runde ${p.r}/${t.rounds}` : ''].filter(Boolean).join(' · ');
   ov.querySelector('.run-time').textContent = mmss(sec);
   ov.querySelector('.run-total').textContent = mmss(totalLeft);
   const nx = ov.querySelector('.run-next');
@@ -190,7 +190,7 @@ ov.addEventListener('click', e => {
   if (a === 'close') return stopTimer();
   if (a === 'sound') { state.timer.sound = !state.timer.sound; save(); unlockAudio(); return paint(); }
   if (a === 'play') {
-    if (run.i >= run.seq.length) return startTimer();
+    if (run.i >= run.seq.length) return startTimer(run.cfg);
     unlockAudio();
     if (run.paused) { run.paused = false; run.endAt = performance.now() + run.remMs; } else run.paused = true;
     return paint();

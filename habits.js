@@ -60,7 +60,7 @@ views.heute = () => {
   const grid = (lbl, test) => `<div class="hrow"><span>${lbl}</span><div class="hdots">${
     Array.from({ length: 14 }, (_, i) => { const k = dayKey(13 - i); return `<i class="${test(k) ? 'on' : ''}${i === 13 ? ' today' : ''}"></i>`; }).join('')}</div></div>`;
   return `
-    <button class="motbtn" id="mot-open"><span>⚡</span><span><b>Motivator</b><small>Jetzt etwas tun</small></span><span class="chev">›</span></button>
+    <button class="motbtn" id="mot-open"><span class="motico">⚡</span><span class="mottxt"><b>Motivator</b><small>Jetzt etwas tun</small></span><span class="chev">›</span></button>
 
     <div class="section-title">Mahlzeiten heute</div>
     <div class="meals">${MEALS.map(m => `<button class="meal ${t.meals[m.k] ? 'on' : ''}" data-meal="${m.k}">
@@ -86,41 +86,60 @@ views.heute = () => {
     ${oldHeute()}`;
 };
 
-// ---------- Motivator-Blatt ----------
-const sheet = document.createElement('div');
-sheet.className = 'sheet'; sheet.hidden = true;
-document.body.appendChild(sheet);
-function openSheet(doneMsg) {
-  const pick = doneMsg ? `<div class="sheet-done">${doneMsg}<small>Motivator geschafft: ${motWins()} mal</small></div>`
-    : `<p class="cheer">${CHEERS[Math.floor(Math.random() * CHEERS.length)]}</p>`;
-  sheet.innerHTML = `<div class="sheet-panel">
-    <div class="sheet-grab"></div>
-    <div class="sheet-head"><h2>Motivator</h2><button class="sheet-x" data-sheet="close">Fertig</button></div>
-    ${pick}
-    ${MOVES.map(m => `<div class="move">
-      <span class="mvico">${m.ico}</span><div class="mvtxt"><b>${m.label}</b><small>${m.hint}</small></div>
-      ${m.k === 'timer' ? `<button class="mvgo" data-sheet="timer">Start</button>` : ''}
-      <button class="mvdone" data-sheet="done:${m.k}">Geschafft ✓</button></div>`).join('')}
-  </div>`;
-  sheet.hidden = false;
-}
-const closeSheet = () => { sheet.hidden = true; render(); };
+// ---------- Motivator-Seite ----------
+// Jede Auswahl startet einen passenden Timer; ist er durch, zählt es als „Motivator geschafft“.
+const MOT_TIMERS = {
+  gym: { prep: 10, work: 600, rest: 0, rounds: 1, circles: 1, circleRest: 0, cool: 0, names: ['Gymnastik'] },
+  bag: { prep: 10, work: 180, rest: 60, rounds: 3, circles: 1, circleRest: 0, cool: 0, names: ['Sandsack'] },
+  run: { prep: 10, work: 1200, rest: 0, rounds: 1, circles: 1, circleRest: 0, cool: 0, names: ['Laufen'] },
+};
+MOVES.find(m => m.k === 'gym').hint = '10 Minuten dehnen und mobilisieren';
+MOVES.find(m => m.k === 'timer').hint = 'Dein Intervall-Timer, wie eingestellt';
+MOVES.find(m => m.k === 'bag').hint = '3 Runden à 3 Minuten, 1 Minute Pause';
+MOVES.find(m => m.k === 'run').hint = '20 Minuten raus, Tempo egal';
+let motMsg = '';
 
-sheet.addEventListener('click', e => {
-  if (e.target === sheet) return closeSheet();
-  const b = e.target.closest('[data-sheet]'); if (!b) return;
-  const a = b.dataset.sheet;
-  if (a === 'close') return closeSheet();
-  if (a === 'timer') { motivatorTimer = true; sheet.hidden = true; current = 'timer'; render(); startTimer(); return; }
-  if (a.startsWith('done:')) { logMove(a.slice(5), true); openSheet(DONE_CHEERS[Math.floor(Math.random() * DONE_CHEERS.length)]); }
-});
+views.motivator = () => `
+  <button class="backbtn" data-mot="back">‹ Heute</button>
+  ${motMsg ? `<div class="sheet-done">${motMsg}<small>Motivator geschafft: ${motWins()} mal</small></div>`
+    : `<p class="cheer">${CHEERS[Math.floor(Math.random() * CHEERS.length)]}</p>`}
+  ${MOVES.map(m => `<button class="motopt" data-mot="go:${m.k}">
+      <span class="mvico">${m.ico}</span><span class="mvtxt"><b>${m.label}</b><small>${m.hint}</small></span>
+      <span class="play">▶</span></button>`).join('')}
+  <div class="section-title">Ohne Timer gemacht?</div>
+  <div class="donechips">${MOVES.map(m => `<button data-mot="done:${m.k}">${m.ico} ${m.label} ✓</button>`).join('')}</div>`;
+titles.motivator = 'Motivator';
 
-let motivatorTimer = false;
-window.onTimerDone = () => { logMove('timer', motivatorTimer); motivatorTimer = false; };
+let motivatorTimer = null;
+window.onTimerDone = cfg => {
+  if (motivatorTimer && cfg === motivatorTimer.cfg) {
+    logMove(motivatorTimer.k, true);
+    motMsg = DONE_CHEERS[Math.floor(Math.random() * DONE_CHEERS.length)];
+    current = 'motivator';
+  } else logMove('timer', false);
+  motivatorTimer = null; render();
+};
 
 document.addEventListener('click', e => {
-  if (e.target.closest('#t-start')) motivatorTimer = false;
-  if (e.target.closest('#mot-open')) return openSheet();
+  const b = e.target.closest('[data-mot]'); if (!b) return;
+  const a = b.dataset.mot;
+  if (a === 'back') { current = 'heute'; motMsg = ''; return render(); }
+  if (a.startsWith('go:')) {
+    const k = a.slice(3);
+    const cfg = k === 'timer' ? state.timer : { ...MOT_TIMERS[k], sound: state.timer.sound };
+    motivatorTimer = { k, cfg }; motMsg = '';
+    return startTimer(cfg);
+  }
+  if (a.startsWith('done:')) {
+    logMove(a.slice(5), true);
+    motMsg = DONE_CHEERS[Math.floor(Math.random() * DONE_CHEERS.length)];
+    window.scrollTo(0, 0); render();
+  }
+});
+
+document.addEventListener('click', e => {
+  if (e.target.closest('#t-start')) motivatorTimer = null;
+  if (e.target.closest('#mot-open')) { motMsg = ''; current = 'motivator'; window.scrollTo(0, 0); return render(); }
   const m = e.target.closest('[data-meal]');
   if (m) { const d = day(dayKey(0)); d.meals[m.dataset.meal] = !d.meals[m.dataset.meal]; save(); render(); return; }
   const md = e.target.closest('[data-mdel]');

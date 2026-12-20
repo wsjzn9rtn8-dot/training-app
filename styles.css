@@ -101,15 +101,27 @@ body.running { overflow: hidden; }
 
 /* ---------- Heute: Gewohnheiten & Motivator ---------- */
 .stat .sub { color: var(--muted); font-size: 12px; margin-top: 4px; }
-.motbtn { width: 100%; display: flex; align-items: center; gap: 14px; text-align: left; margin-top: 8px;
-  background: linear-gradient(135deg, #2c2c2e, #1c1c1e); color: var(--text); border: .5px solid #3a3a3c;
-  border-radius: 16px; padding: 16px; font-family: inherit; font-size: 17px; }
-.motbtn > span:first-child { font-size: 28px; width: 46px; height: 46px; border-radius: 12px; background: #ff9f0a22;
-  display: grid; place-items: center; }
-.motbtn b { display: block; font-size: 18px; }
-.motbtn small { color: var(--muted); font-size: 13px; }
-.motbtn .chev { margin-left: auto; color: var(--muted); font-size: 26px; }
+.motbtn { width: 100%; display: flex; align-items: center; gap: 16px; text-align: left; margin-top: 10px;
+  background: linear-gradient(135deg, #ff9f0a, #ff6b00); color: #000; border: 0;
+  border-radius: 20px; padding: 22px 20px; font-family: inherit; box-shadow: 0 6px 24px #ff9f0a33; }
+.motbtn .motico { font-size: 34px; width: 60px; height: 60px; border-radius: 16px; background: #0000001f;
+  display: grid; place-items: center; flex: none; }
+.motbtn .mottxt { flex: 1; }
+.motbtn b { display: block; font-size: 24px; font-weight: 800; }
+.motbtn small { display: block; font-size: 15px; opacity: .75; margin-top: 2px; }
+.motbtn .chev { font-size: 34px; opacity: .6; }
 .motbtn:active { transform: scale(.98); }
+.backbtn { background: none; border: 0; color: var(--accent2); font-size: 17px; font-family: inherit; padding: 4px 0 8px; }
+.motopt { width: 100%; display: flex; align-items: center; gap: 14px; text-align: left; background: var(--card); color: var(--text);
+  border: 0; border-radius: 18px; padding: 18px 16px; margin-bottom: 12px; font-family: inherit; }
+.motopt:active { transform: scale(.98); background: var(--card2); }
+.motopt .mvico { font-size: 36px; }
+.motopt .mvtxt b { font-size: 19px; }
+.motopt .play { width: 48px; height: 48px; border-radius: 50%; background: var(--accent); color: #000; display: grid;
+  place-items: center; font-size: 20px; flex: none; }
+.donechips { display: flex; flex-wrap: wrap; gap: 8px; }
+.donechips button { background: var(--card); color: var(--text); border: 0; border-radius: 20px; padding: 10px 14px;
+  font-family: inherit; font-size: 14px; }
 .meals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .meal { background: var(--card); color: var(--text); border: 1.5px solid transparent; border-radius: 14px;
   padding: 14px 6px 12px; font-family: inherit; font-size: 14px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
