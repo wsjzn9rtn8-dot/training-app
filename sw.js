@@ -1,6 +1,6 @@
 // Offline-Cache: App läuft auch ohne Netz. Bei Änderungen VERSION erhöhen.
-const VERSION = 'v6';
-const FILES = ['./', 'index.html', 'styles.css?v=6', 'app.js?v=6', 'timer.js?v=6', 'habits.js?v=6', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+const VERSION = 'v7';
+const FILES = ['./', 'index.html', 'styles.css?v=6', 'app.js?v=6', 'timer.js?v=6', 'habits.js?v=6', 'manifest.webmanifest', 'icons/app-180.png', 'icons/app-192.png', 'icons/app-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
