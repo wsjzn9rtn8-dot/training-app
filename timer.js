@@ -145,7 +145,7 @@ function tick() {
   while (rem <= 0 && run.i < run.seq.length) { // Phasenwechsel (holt auch nach, falls das iPhone kurz gesperrt war)
     if (!changed) beep(true);
     changed = true; run.i++;
-    if (run.i >= run.seq.length) { run.paused = true; break; }
+    if (run.i >= run.seq.length) { run.paused = true; window.onTimerDone?.(); break; }
     run.endAt += run.seq[run.i].dur * 1000; rem = run.endAt - now;
     run.lastSec = run.seq[run.i].dur;
   }
