@@ -184,3 +184,11 @@ body.running { overflow: hidden; }
 .wdays span.today { outline: 1.5px solid #8e8e93; outline-offset: 1px; }
 .flbl { color: var(--muted); font-size: 13px; margin: 4px 2px -4px; }
 .chev2 { color: var(--muted); font-size: 22px; }
+
+/* ---------- Trainingstagebuch ---------- */
+.typegrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tchip { background: var(--card2); color: var(--text); border: 1.5px solid transparent; border-radius: 12px; padding: 10px 4px;
+  font-family: inherit; font-size: 13px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.tchip span { font-size: 24px; }
+.tchip.on { border-color: var(--accent); background: #30d15822; }
+input[type=date] { min-height: 46px; }

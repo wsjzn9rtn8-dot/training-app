@@ -63,14 +63,75 @@ function weekStreak() {
   return n;
 }
 
-function logMove(type, viaMotivator) {
-  day(dayKey(0)).moves.push({ t: type, m: !!viaMotivator, at: new Date().toTimeString().slice(0, 5) });
+function logMove(type, viaMotivator, min, note) {
+  const e = { t: type, m: !!viaMotivator, at: new Date().toTimeString().slice(0, 5) };
+  if (min) e.min = min; if (note) e.note = note;
+  day(dayKey(0)).moves.push(e);
   save();
 }
+const cfgMinutes = cfg => Math.round(buildSeq(cfg).reduce((a, p) => a + p.dur, 0) / 60);
+
+// Trainingsarten fürs Tagebuch
+const TYPES = [
+  { k: 'tkd', label: 'Taekwondo', ico: '🥋' },
+  { k: 'timer', label: 'Intervall', ico: '⏱️' },
+  { k: 'run', label: 'Laufen', ico: '🏃' },
+  { k: 'bag', label: 'Sandsack', ico: '🥊' },
+  { k: 'gym', label: 'Gymnastik', ico: '🤸' },
+  { k: 'kraft', label: 'Kraft', ico: '💪' },
+  { k: 'bike', label: 'Rad', ico: '🚴' },
+  { k: 'walk', label: 'Spazieren', ico: '🚶' },
+  { k: 'other', label: 'Sonstiges', ico: '✨' },
+];
+const typeOf = k => TYPES.find(x => x.k === k) || { ico: '🏋️', label: 'Training' };
+let pickType = 'tkd';
+
+views.training = () => {
+  // alle Einheiten: Tagebuch (state.days) + alte Einträge (state.workouts)
+  const byDate = {};
+  for (const [k, d] of Object.entries(state.days)) d.moves.forEach((x, i) => (byDate[k] ||= []).push({ ...x, del: `d:${k}:${i}` }));
+  state.workouts.forEach(w => (byDate[w.date] ||= []).push({ t: 'kraft', note: `${w.exercise} ${w.sets}×${w.reps || '–'}`, del: `w:${w.id}` }));
+  const dates = Object.keys(byDate).sort().reverse();
+  const total = k => byDate[k].reduce((a, x) => a + (x.min || 0), 0);
+  return `
+    <form class="card" id="f-train">
+      <div class="typegrid">${TYPES.map(t => `<button type="button" class="tchip ${t.k === pickType ? 'on' : ''}" data-type="${t.k}">
+        <span>${t.ico}</span>${t.label}</button>`).join('')}</div>
+      <div class="grid2">
+        <input name="min" type="number" inputmode="numeric" placeholder="Minuten" min="1">
+        <input name="date" type="date" value="${dayKey(0)}" max="${dayKey(0)}">
+      </div>
+      <input name="note" placeholder="Notiz (optional), z. B. Poomsae Koryo, Pratzen">
+      <button class="btn">Training eintragen</button>
+    </form>
+    ${dates.length ? dates.map(k => `<div class="section-title">${fmtDate(k)}${total(k) ? ' · ' + total(k) + ' Min.' : ''}</div>
+      <div class="list">${byDate[k].map(x => { const t = typeOf(x.t); return `<div class="row"><div>${t.ico} ${t.label}${x.min ? ` · ${x.min} Min.` : ''}
+        <div class="sub">${[x.at, x.m ? 'Motivator' : '', x.note ? esc(x.note) : ''].filter(Boolean).join(' · ')}</div></div>
+        <button class="del" data-tdel="${x.del}">Löschen</button></div>`; }).join('')}</div>`).join('')
+      : '<div class="empty">Noch keine Einträge. Timer- und Motivator-Einheiten landen hier automatisch.</div>'}`;
+};
+
+document.addEventListener('click', e => {
+  const tb = e.target.closest('[data-type]');
+  if (tb) { pickType = tb.dataset.type; document.querySelectorAll('.tchip').forEach(c => c.classList.toggle('on', c === tb)); return; }
+  const td = e.target.closest('[data-tdel]');
+  if (td) {
+    const [kind, a, b] = td.dataset.tdel.split(':');
+    if (kind === 'd') state.days[a].moves.splice(+b, 1); else state.workouts = state.workouts.filter(w => w.id !== a);
+    save(); render();
+  }
+});
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'f-train') return;
+  const f = Object.fromEntries(new FormData(e.target));
+  const k = f.date || dayKey(0);
+  const x = { t: pickType, m: false, at: k === dayKey(0) ? new Date().toTimeString().slice(0, 5) : '' };
+  if (+f.min) x.min = +f.min; if (f.note.trim()) x.note = f.note.trim();
+  day(k).moves.push(x); save(); render();
+});
 const allTrainedDays = () => new Set(Object.keys(state.days).filter(trained).concat(state.workouts.map(w => w.date))).size;
 const motWins = () => Object.values(state.days).reduce((a, d) => a + d.moves.filter(x => x.m).length, 0);
 
-const oldHeute = views.heute;
 views.heute = () => {
   const t = peek(dayKey(0));
   const s = (lbl, test, ico) => `<div class="card stat"><div class="lbl">${lbl}</div>
@@ -88,8 +149,8 @@ views.heute = () => {
     <button class="calm ${t.calm ? 'on' : ''}" data-calm><span class="mico">🌙</span><span class="ctxt"><b>Ruhiger Abend</b><small>Heute Abend gut auf mich geachtet</small></span><span class="check">${t.calm ? '✓' : ''}</span></button>
 
     ${t.moves.length ? `<div class="section-title">Heute bewegt</div><div class="list">${t.moves.map((x, i) => {
-      const mv = MOVES.find(m => m.k === x.t) || { ico: '🏋️', label: 'Training' };
-      return `<div class="row"><div>${mv.ico} ${mv.label}<div class="sub">${x.at}${x.m ? ' · Motivator' : ''}</div></div>
+      const mv = typeOf(x.t);
+      return `<div class="row"><div>${mv.ico} ${mv.label}${x.min ? ` · ${x.min} Min.` : ''}<div class="sub">${x.at}${x.m ? ' · Motivator' : ''}</div></div>
         <button class="del" data-mdel="${i}">Entfernen</button></div>`; }).join('')}</div>` : ''}
 
     <div class="section-title">Diese Woche</div>
@@ -114,7 +175,7 @@ views.heute = () => {
     <div class="card heat">
       ${grid('Frühstück', T_BREAKFAST)}${grid('Mittag', k => !!peek(k).meals.m)}${grid('Abend', k => !!peek(k).meals.a)}${grid('Training', T_TRAINED)}${grid('Ruhig', T_CALM)}
     </div>
-    ${oldHeute()}`;
+`;
 };
 
 // ---------- Motivator-Seite ----------
@@ -144,10 +205,10 @@ titles.motivator = 'Motivator';
 let motivatorTimer = null;
 window.onTimerDone = cfg => {
   if (motivatorTimer && cfg === motivatorTimer.cfg) {
-    logMove(motivatorTimer.k, true);
+    logMove(motivatorTimer.k, true, cfgMinutes(cfg));
     motMsg = DONE_CHEERS[Math.floor(Math.random() * DONE_CHEERS.length)];
     current = 'motivator';
-  } else logMove('timer', false);
+  } else logMove('timer', false, cfgMinutes(cfg));
   motivatorTimer = null; render();
 };
 
@@ -162,7 +223,7 @@ document.addEventListener('click', e => {
     return startTimer(cfg);
   }
   if (a.startsWith('done:')) {
-    logMove(a.slice(5), true);
+    logMove(a.slice(5), true, { gym: 10, bag: 11, run: 20 }[a.slice(5)]);
     motMsg = DONE_CHEERS[Math.floor(Math.random() * DONE_CHEERS.length)];
     window.scrollTo(0, 0); render();
   }
