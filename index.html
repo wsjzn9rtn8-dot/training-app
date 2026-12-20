@@ -23,11 +23,33 @@
 
   <nav class="tabbar">
     <button data-tab="heute" class="active"><span class="ico">◎</span><span>Heute</span></button>
+    <button data-tab="timer"><span class="ico">⏱️</span><span>Timer</span></button>
     <button data-tab="training"><span class="ico">🏋️</span><span>Training</span></button>
     <button data-tab="ernaehrung"><span class="ico">🥗</span><span>Ernährung</span></button>
     <button data-tab="fortschritt"><span class="ico">📈</span><span>Fortschritt</span></button>
   </nav>
 
+  <div id="run" class="run" hidden>
+    <div class="run-top">
+      <button data-act="close" class="run-close">✕</button>
+      <div><small>Gesamt übrig</small><div class="run-total">00:00</div></div>
+    </div>
+    <div class="run-main">
+      <button data-act="sound" class="run-sound">🔊</button>
+      <div class="run-label"></div>
+      <div class="run-sub"></div>
+      <div class="run-time">00:00</div>
+      <div class="run-skip"><button data-act="prev">«</button><button data-act="next">»</button></div>
+    </div>
+    <div class="run-next"><small>Als Nächstes</small><b></b></div>
+    <div class="run-bottom">
+      <div class="run-left"><small>Runden übrig</small><div class="run-rounds">0</div></div>
+      <button data-act="play" class="run-play">❚❚</button>
+      <div></div>
+    </div>
+  </div>
+
   <script src="app.js"></script>
+  <script src="timer.js"></script>
 </body>
 </html>

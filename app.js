@@ -109,7 +109,7 @@ function chart(points) {
     <polyline points="${pts}" fill="none" stroke="var(--accent2)" stroke-width="2.5" stroke-linejoin="round"/></svg></div>`;
 }
 
-const titles = { heute: 'Heute', training: 'Training', ernaehrung: 'Ernährung', fortschritt: 'Fortschritt' };
+const titles = { heute: 'Heute', timer: 'Timer', training: 'Training', ernaehrung: 'Ernährung', fortschritt: 'Fortschritt' };
 let current = 'heute';
 function render() {
   $('#title').textContent = titles[current];
