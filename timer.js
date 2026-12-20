@@ -2,6 +2,13 @@
 const T_DEFAULT = { prep: 10, work: 20, rest: 10, rounds: 3, circles: 1, circleRest: 30, cool: 0, names: [], sound: true };
 state.timer = { ...T_DEFAULT, ...(state.timer || {}) };
 state.presets ||= [];
+// Fest eingebaute Taekwondo-Vorlagen (nicht löschbar).
+const TKD = [
+  { name: 'Kicks: Ap, Dollyo, Yop', t: { prep: 10, work: 20, rest: 10, rounds: 6, circles: 3, circleRest: 60, cool: 0, names: ['Ap Chagi', 'Dollyo Chagi', 'Yop Chagi'] } },
+  { name: 'Pratzen / Sparring', t: { prep: 10, work: 120, rest: 60, rounds: 3, circles: 1, circleRest: 0, cool: 0, names: ['Pratzen'] } },
+  { name: 'Poomsae', t: { prep: 10, work: 90, rest: 30, rounds: 5, circles: 1, circleRest: 0, cool: 0, names: ['Poomsae'] } },
+  { name: 'Dehnen & Beweglichkeit', t: { prep: 10, work: 45, rest: 15, rounds: 8, circles: 1, circleRest: 0, cool: 0, names: ['Dehnen'] } },
+];
 
 const FIELDS = [
   { k: 'prep', label: 'Vorbereitung', time: true, min: 0, color: '#ffd60a' },
@@ -57,7 +64,11 @@ views.timer = () => {
     <div class="list">${row(FIELDS[6])}</div>
     <div class="section-title">Gesamt: ${mmss(total)}</div>
     <button class="btn start" id="t-start">▶ Start</button>
-    <div class="section-title">Vorlagen</div>
+    <div class="section-title">🥋 Taekwondo</div>
+    <div class="list">${TKD.map((p, i) => `<div class="row"><button class="linkbtn" data-tkd="${i}"><div>${p.name}</div>
+      <div class="sub">${p.t.circles > 1 ? p.t.circles + ' Zirkel · ' : ''}${p.t.rounds} × ${mmss(p.t.work)} / ${mmss(p.t.rest)} Pause</div></button>
+      <span class="chev2">›</span></div>`).join('')}</div>
+    <div class="section-title">Meine Vorlagen</div>
     <form class="card" id="f-preset"><div class="grid2b">
       <input name="pname" placeholder="Name, z. B. Tabata Oberkörper" required><button class="btn blue">Speichern</button></div></form>
     <div class="list">${state.presets.length ? state.presets.map((p, i) => `<div class="row">
@@ -78,6 +89,8 @@ document.addEventListener('click', e => {
   }
   const pr = e.target.closest('[data-preset]');
   if (pr) { state.timer = { ...T_DEFAULT, ...structuredClone(state.presets[pr.dataset.preset].t), sound: state.timer.sound }; save(); render(); return; }
+  const tk = e.target.closest('[data-tkd]');
+  if (tk) { state.timer = { ...T_DEFAULT, ...structuredClone(TKD[tk.dataset.tkd].t), sound: state.timer.sound }; save(); window.scrollTo(0, 0); render(); return; }
   const pd = e.target.closest('[data-pdel]');
   if (pd) { state.presets.splice(+pd.dataset.pdel, 1); save(); render(); return; }
   if (e.target.closest('#t-start')) startTimer(state.timer);

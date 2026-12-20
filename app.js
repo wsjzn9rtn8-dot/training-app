@@ -1,6 +1,6 @@
 // Trainings-App – Daten bleiben nur auf dem Gerät (localStorage).
 const KEY = 'training-app-v1';
-const defaults = { workouts: [], meals: [], weights: [], goals: { kcal: 2200, protein: 140 } };
+const defaults = { workouts: [], meals: [], weights: [], goals: { kcal: 2200, protein: 140, week: 4, mine: '5. Dan 2027' } };
 let state = load();
 
 function load() {
@@ -79,12 +79,16 @@ const views = {
       <div class="section-title">Verlauf</div>
       <div class="list">${ws.length ? ws.map(w => `<div class="row"><div>${fmtDate(w.date)}</div><div>${w.kg} kg</div></div>`).join('')
         : '<div class="empty">Noch keine Einträge</div>'}</div>
-      <div class="section-title">Tagesziele</div>
+      <div class="section-title">Meine Ziele</div>
       <form class="card" id="f-goals">
         <div class="grid2">
           <input name="kcal" type="number" inputmode="numeric" value="${state.goals.kcal}" placeholder="kcal">
           <input name="protein" type="number" inputmode="numeric" value="${state.goals.protein}" placeholder="Eiweiß g">
         </div>
+        <label class="flbl">Trainingstage pro Woche</label>
+        <input name="week" type="number" inputmode="numeric" min="1" max="7" value="${state.goals.week ?? 4}">
+        <label class="flbl">Mein großes Ziel (steht oben auf „Heute“)</label>
+        <input name="mine" value="${esc(state.goals.mine ?? '5. Dan 2027')}" placeholder="z. B. 5. Dan 2027">
         <button class="btn blue">Ziele speichern</button>
       </form>`;
   },
@@ -130,7 +134,7 @@ document.addEventListener('submit', e => {
     case 'f-meal': state.meals.push({ id: uid(), date: today(), ...d }); break;
     case 'f-weight': state.weights = state.weights.filter(w => w.date !== today());
       state.weights.push({ date: today(), kg: d.kg }); break;
-    case 'f-goals': state.goals = { kcal: +d.kcal || 0, protein: +d.protein || 0 }; break;
+    case 'f-goals': state.goals = { kcal: +d.kcal || 0, protein: +d.protein || 0, week: Math.min(7, Math.max(1, +d.week || 4)), mine: d.mine.trim() }; break;
   }
   save(); render();
 });

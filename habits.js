@@ -44,11 +44,30 @@ function best(test) {
 const T_BREAKFAST = k => !!peek(k).meals.f;
 const T_ALLMEALS = k => MEALS.every(m => peek(k).meals[m.k]);
 const T_TRAINED = trained;
+const T_CALM = k => !!peek(k).calm;
+
+// Wochenziel: Trainingstage pro Woche (Montag bis Sonntag).
+const weekGoal = () => state.goals.week ?? 4;
+function mondayOf(offsetWeeks = 0) {
+  const d = new Date(); d.setHours(12, 0, 0, 0);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7) - 7 * offsetWeeks); return d;
+}
+function trainedInWeek(offsetWeeks) {
+  const m = mondayOf(offsetWeeks); let n = 0;
+  for (let i = 0; i < 7; i++) { const d = new Date(m); d.setDate(m.getDate() + i); if (trained(d.toLocaleDateString('sv-SE'))) n++; }
+  return n;
+}
+function weekStreak() {
+  let n = trainedInWeek(0) >= weekGoal() ? 1 : 0;
+  for (let w = 1; w < 520 && trainedInWeek(w) >= weekGoal(); w++) n++;
+  return n;
+}
 
 function logMove(type, viaMotivator) {
   day(dayKey(0)).moves.push({ t: type, m: !!viaMotivator, at: new Date().toTimeString().slice(0, 5) });
   save();
 }
+const allTrainedDays = () => new Set(Object.keys(state.days).filter(trained).concat(state.workouts.map(w => w.date))).size;
 const motWins = () => Object.values(state.days).reduce((a, d) => a + d.moves.filter(x => x.m).length, 0);
 
 const oldHeute = views.heute;
@@ -60,28 +79,40 @@ views.heute = () => {
   const grid = (lbl, test) => `<div class="hrow"><span>${lbl}</span><div class="hdots">${
     Array.from({ length: 14 }, (_, i) => { const k = dayKey(13 - i); return `<i class="${test(k) ? 'on' : ''}${i === 13 ? ' today' : ''}"></i>`; }).join('')}</div></div>`;
   return `
+    ${(state.goals.mine ?? '5. Dan 2027') ? `<div class="goalpill">🥋 Mein Ziel: <b>${esc(state.goals.mine ?? '5. Dan 2027')}</b></div>` : ''}
     <button class="motbtn" id="mot-open"><span class="motico">⚡</span><span class="mottxt"><b>Motivator</b><small>Jetzt etwas tun</small></span><span class="chev">›</span></button>
 
     <div class="section-title">Mahlzeiten heute</div>
     <div class="meals">${MEALS.map(m => `<button class="meal ${t.meals[m.k] ? 'on' : ''}" data-meal="${m.k}">
       <span class="mico">${m.ico}</span><span>${m.label}</span><span class="check">${t.meals[m.k] ? '✓' : ''}</span></button>`).join('')}</div>
+    <button class="calm ${t.calm ? 'on' : ''}" data-calm><span class="mico">🌙</span><span class="ctxt"><b>Ruhiger Abend</b><small>Heute Abend gut auf mich geachtet</small></span><span class="check">${t.calm ? '✓' : ''}</span></button>
 
     ${t.moves.length ? `<div class="section-title">Heute bewegt</div><div class="list">${t.moves.map((x, i) => {
       const mv = MOVES.find(m => m.k === x.t) || { ico: '🏋️', label: 'Training' };
       return `<div class="row"><div>${mv.ico} ${mv.label}<div class="sub">${x.at}${x.m ? ' · Motivator' : ''}</div></div>
         <button class="del" data-mdel="${i}">Entfernen</button></div>`; }).join('')}</div>` : ''}
 
+    <div class="section-title">Diese Woche</div>
+    <div class="card week">
+      <div class="wtop"><span><b>${trainedInWeek(0)}</b> / ${weekGoal()} Trainingstage</span>
+        <span class="sub">${weekStreak()} ${weekStreak() === 1 ? 'Woche' : 'Wochen'} in Folge geschafft</span></div>
+      <div class="wdays">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((n, i) => { const d = mondayOf(0); d.setDate(d.getDate() + i);
+        const k = d.toLocaleDateString('sv-SE'); return `<span class="${trained(k) ? 'on' : ''}${k === dayKey(0) ? ' today' : ''}">${n}</span>`; }).join('')}</div>
+    </div>
+
     <div class="section-title">Serien</div>
     <div class="stats">
       ${s('Frühstück in Folge', T_BREAKFAST, '🥣')}
       ${s('Alle 3 Mahlzeiten', T_ALLMEALS, '🍽️')}
       ${s('Training jeden Tag', T_TRAINED, '🔥')}
+      ${s('Ruhige Abende', T_CALM, '🌙')}
       <div class="card stat"><div class="lbl">Motivator geschafft</div><div class="val">⚡ ${motWins()}<small> mal</small></div><div class="sub">insgesamt</div></div>
+      <div class="card stat"><div class="lbl">Trainingstage gesamt</div><div class="val">🏆 ${allTrainedDays()}</div><div class="sub">seit Start</div></div>
     </div>
 
     <div class="section-title">Letzte 14 Tage</div>
     <div class="card heat">
-      ${grid('Frühstück', T_BREAKFAST)}${grid('Mittag', k => !!peek(k).meals.m)}${grid('Abend', k => !!peek(k).meals.a)}${grid('Training', T_TRAINED)}
+      ${grid('Frühstück', T_BREAKFAST)}${grid('Mittag', k => !!peek(k).meals.m)}${grid('Abend', k => !!peek(k).meals.a)}${grid('Training', T_TRAINED)}${grid('Ruhig', T_CALM)}
     </div>
     ${oldHeute()}`;
 };
@@ -140,6 +171,7 @@ document.addEventListener('click', e => {
 document.addEventListener('click', e => {
   if (e.target.closest('#t-start')) motivatorTimer = null;
   if (e.target.closest('#mot-open')) { motMsg = ''; current = 'motivator'; window.scrollTo(0, 0); return render(); }
+  if (e.target.closest('[data-calm]')) { const d = day(dayKey(0)); d.calm = !d.calm; save(); render(); return; }
   const m = e.target.closest('[data-meal]');
   if (m) { const d = day(dayKey(0)); d.meals[m.dataset.meal] = !d.meals[m.dataset.meal]; save(); render(); return; }
   const md = e.target.closest('[data-mdel]');
