@@ -1,14 +1,33 @@
 // Intervall-Timer: Vorbereitung → (Aktivität/Pause × Runden) × Zirkel mit Zirkelpause → Abklingzeit.
-const T_DEFAULT = { prep: 10, work: 20, rest: 10, rounds: 3, circles: 1, circleRest: 30, cool: 0, names: [], sound: true };
+const T_DEFAULT = { prep: 10, work: 20, rest: 10, rounds: 3, circles: 1, circleRest: 30, cool: 0, names: [], sound: true, kind: 'timer', label: '' };
 state.timer = { ...T_DEFAULT, ...(state.timer || {}) };
 state.presets ||= [];
-// Fest eingebaute Taekwondo-Vorlagen (nicht löschbar).
-const TKD = [
-  { name: 'Kicks: Ap, Dollyo, Yop', t: { prep: 10, work: 20, rest: 10, rounds: 6, circles: 3, circleRest: 60, cool: 0, names: ['Ap Chagi', 'Dollyo Chagi', 'Yop Chagi'] } },
-  { name: 'Pratzen / Sparring', t: { prep: 10, work: 120, rest: 60, rounds: 3, circles: 1, circleRest: 0, cool: 0, names: ['Pratzen'] } },
-  { name: 'Poomsae', t: { prep: 10, work: 90, rest: 30, rounds: 5, circles: 1, circleRest: 0, cool: 0, names: ['Poomsae'] } },
-  { name: 'Dehnen & Beweglichkeit', t: { prep: 10, work: 45, rest: 15, rounds: 8, circles: 1, circleRest: 0, cool: 0, names: ['Dehnen'] } },
+// Fest eingebaute Vorlagen (nicht löschbar). kind = Trainingsart fürs Tagebuch.
+const KRAFT_UEB = ['Liegestütz', 'Kniebeugen', 'Sit-ups', 'Ausfallschritte', 'Plank', 'Burpees', 'Dips'];
+const kraft = n => ({ prep: 10, work: 20, rest: 10, rounds: 3, circles: n, circleRest: 30, cool: 0, names: KRAFT_UEB.slice(0, n), kind: 'kraft' });
+const BUILTIN = [
+  { title: '💪 Kraft', items: [
+    { name: 'Kraft kurz · 3 Zirkel', t: kraft(3) },
+    { name: 'Kraft mittel · 5 Zirkel', t: kraft(5) },
+    { name: 'Kraft intensiv · 7 Zirkel', t: kraft(7) },
+  ] },
+  { title: '🤸 Gymnastik', items: [
+    { name: 'Dehnen & Beweglichkeit', t: { prep: 10, work: 45, rest: 15, rounds: 8, circles: 1, circleRest: 0, cool: 0, names: ['Dehnen'], kind: 'gym' } },
+    { name: 'Gymnastik 10 Minuten am Stück', t: { prep: 10, work: 600, rest: 0, rounds: 1, circles: 1, circleRest: 0, cool: 0, names: ['Gymnastik'], kind: 'gym' } },
+  ] },
+  { title: '🥋 Taekwondo', items: [
+    { name: 'Kicks: Ap, Dollyo, Yop', t: { prep: 10, work: 20, rest: 10, rounds: 6, circles: 3, circleRest: 60, cool: 0, names: ['Ap Chagi', 'Dollyo Chagi', 'Yop Chagi'], kind: 'tkd' } },
+    { name: 'Pratzen / Sparring', t: { prep: 10, work: 120, rest: 60, rounds: 3, circles: 1, circleRest: 0, cool: 0, names: ['Pratzen'], kind: 'tkd' } },
+    { name: 'Poomsae', t: { prep: 10, work: 90, rest: 30, rounds: 5, circles: 1, circleRest: 0, cool: 0, names: ['Poomsae'], kind: 'tkd' } },
+  ] },
 ];
+// Art aus dem Namen erraten (für alte eigene Vorlagen ohne Art)
+const guessKind = n => /kraft/i.test(n) ? 'kraft' : /dehn|gymn|mobil/i.test(n) ? 'gym' : /taekwondo|tkd|kick|poomsae|pratze/i.test(n) ? 'tkd'
+  : /sandsack|box/i.test(n) ? 'bag' : /lauf/i.test(n) ? 'run' : 'timer';
+function loadPreset(name, t) {
+  state.timer = { ...T_DEFAULT, ...structuredClone(t), kind: t.kind || guessKind(name), label: name, sound: state.timer.sound };
+  save(); window.scrollTo(0, 0); render();
+}
 
 const FIELDS = [
   { k: 'prep', label: 'Vorbereitung', time: true, min: 0, color: '#ffd60a' },
@@ -55,7 +74,12 @@ views.timer = () => {
       <button class="step" data-step="${f.k}:1">+</button></div>`;
   const names = Array.from({ length: t.circles }, (_, i) =>
     `<input class="tname" data-name="${i}" placeholder="Übung Zirkel ${i + 1} (z. B. Liegestütz)" value="${esc(t.names[i] || '')}">`).join('');
+  const kinds = ['kraft', 'gym', 'tkd', 'bag', 'run', 'timer', 'other'].map(typeOf);
   return `
+    ${t.label ? `<div class="tlabelpill">Vorlage: <b>${esc(t.label)}</b></div>` : ''}
+    <div class="section-title">Wird gespeichert als</div>
+    <div class="kindrow">${kinds.map(x => `<button class="kchip ${(t.kind || 'timer') === x.k ? 'on' : ''}" data-tkind="${x.k}">${x.ico} ${x.label}</button>`).join('')}</div>
+    <div class="section-title">Zeiten</div>
     <div class="list">${FIELDS.slice(0, 4).map(row).join('')}</div>
     <div class="section-title">Zirkel</div>
     <div class="list">${FIELDS.slice(4, 6).map(row).join('')}</div>
@@ -64,16 +88,16 @@ views.timer = () => {
     <div class="list">${row(FIELDS[6])}</div>
     <div class="section-title">Gesamt: ${mmss(total)}</div>
     <button class="btn start" id="t-start">▶ Start</button>
-    <div class="section-title">🥋 Taekwondo</div>
-    <div class="list">${TKD.map((p, i) => `<div class="row"><button class="linkbtn" data-tkd="${i}"><div>${p.name}</div>
-      <div class="sub">${p.t.circles > 1 ? p.t.circles + ' Zirkel · ' : ''}${p.t.rounds} × ${mmss(p.t.work)} / ${mmss(p.t.rest)} Pause</div></button>
-      <span class="chev2">›</span></div>`).join('')}</div>
+    ${BUILTIN.map((g, gi) => `<div class="section-title">${g.title}</div>
+    <div class="list">${g.items.map((p, i) => `<div class="row"><button class="linkbtn" data-bi="${gi}:${i}"><div>${p.name}</div>
+      <div class="sub">${p.t.circles > 1 ? p.t.circles + ' Zirkel · ' : ''}${p.t.rounds} × ${mmss(p.t.work)}${p.t.rest ? ' / ' + mmss(p.t.rest) + ' Pause' : ''} · ${mmss(buildSeq(p.t).reduce((a, x) => a + x.dur, 0))} gesamt</div></button>
+      <span class="chev2">›</span></div>`).join('')}</div>`).join('')}
     <div class="section-title">Meine Vorlagen</div>
     <form class="card" id="f-preset"><div class="grid2b">
       <input name="pname" placeholder="Name, z. B. Tabata Oberkörper" required><button class="btn blue">Speichern</button></div></form>
     <div class="list">${state.presets.length ? state.presets.map((p, i) => `<div class="row">
       <button class="linkbtn" data-preset="${i}"><div>${esc(p.name)}</div>
-      <div class="sub">${p.t.circles} Zirkel · ${p.t.rounds} × ${p.t.work}s / ${p.t.rest}s</div></button>
+      <div class="sub">${typeOf(p.t.kind || guessKind(p.name)).ico} ${p.t.circles} Zirkel · ${p.t.rounds} × ${p.t.work}s / ${p.t.rest}s</div></button>
       <button class="del" data-pdel="${i}">Löschen</button></div>`).join('') : '<div class="empty">Noch keine Vorlagen</div>'}</div>`;
 };
 titles.timer = 'Timer';
@@ -88,9 +112,11 @@ document.addEventListener('click', e => {
     save(); render(); return;
   }
   const pr = e.target.closest('[data-preset]');
-  if (pr) { state.timer = { ...T_DEFAULT, ...structuredClone(state.presets[pr.dataset.preset].t), sound: state.timer.sound }; save(); render(); return; }
-  const tk = e.target.closest('[data-tkd]');
-  if (tk) { state.timer = { ...T_DEFAULT, ...structuredClone(TKD[tk.dataset.tkd].t), sound: state.timer.sound }; save(); window.scrollTo(0, 0); render(); return; }
+  if (pr) { const p = state.presets[pr.dataset.preset]; return loadPreset(p.name, p.t); }
+  const bi = e.target.closest('[data-bi]');
+  if (bi) { const [g, i] = bi.dataset.bi.split(':'); const p = BUILTIN[g].items[i]; return loadPreset(p.name, p.t); }
+  const kc = e.target.closest('[data-tkind]');
+  if (kc) { state.timer.kind = kc.dataset.tkind; save(); render(); return; }
   const pd = e.target.closest('[data-pdel]');
   if (pd) { state.presets.splice(+pd.dataset.pdel, 1); save(); render(); return; }
   if (e.target.closest('#t-start')) startTimer(state.timer);
@@ -101,8 +127,8 @@ document.addEventListener('input', e => {
 document.addEventListener('submit', e => {
   if (e.target.id !== 'f-preset') return;
   const name = new FormData(e.target).get('pname');
-  const { sound, ...t } = state.timer;
-  state.presets.push({ name, t: structuredClone(t) }); save(); render();
+  const { sound, label, ...t } = state.timer;
+  state.presets.push({ name, t: structuredClone(t) }); state.timer.label = name; save(); render();
 });
 
 // ---------- Ton (Web Audio) ----------

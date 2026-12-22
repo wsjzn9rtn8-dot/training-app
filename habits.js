@@ -45,6 +45,11 @@ const T_BREAKFAST = k => !!peek(k).meals.f;
 const T_ALLMEALS = k => MEALS.every(m => peek(k).meals[m.k]);
 const T_TRAINED = trained;
 const T_CALM = k => !!peek(k).calm;
+const did = type => k => peek(k).moves.some(x => x.t === type);
+const DAILY = [
+  { k: 'gym', label: 'Gymnastik', ico: '🤸', group: 1 },
+  { k: 'kraft', label: 'Kraft', ico: '💪', group: 0 },
+];
 
 // Wochenziel: Trainingstage pro Woche (Montag bis Sonntag).
 const weekGoal = () => state.goals.week ?? 4;
@@ -105,7 +110,10 @@ views.training = () => {
       <button class="btn">Training eintragen</button>
     </form>
     ${dates.length ? dates.map(k => `<div class="section-title">${fmtDate(k)}${total(k) ? ' · ' + total(k) + ' Min.' : ''}</div>
-      <div class="list">${byDate[k].map(x => { const t = typeOf(x.t); return `<div class="row"><div>${t.ico} ${t.label}${x.min ? ` · ${x.min} Min.` : ''}
+      <div class="list">${byDate[k].map(x => { const t = typeOf(x.t); return `<div class="row"><div>${x.del.startsWith('d:')
+        ? `<select class="tsel" data-tset="${x.del}">${TYPES.concat(TYPES.some(y => y.k === x.t) ? [] : [{ k: x.t, label: 'Intervall', ico: '⏱️' }])
+            .map(y => `<option value="${y.k}" ${y.k === x.t ? 'selected' : ''}>${y.ico} ${y.label}</option>`).join('')}</select>`
+        : `${t.ico} ${t.label}`}${x.min ? ` · ${x.min} Min.` : ''}
         <div class="sub">${[x.at, x.m ? 'Motivator' : '', x.note ? esc(x.note) : ''].filter(Boolean).join(' · ')}</div></div>
         <button class="del" data-tdel="${x.del}">Löschen</button></div>`; }).join('')}</div>`).join('')
       : '<div class="empty">Noch keine Einträge. Timer- und Motivator-Einheiten landen hier automatisch.</div>'}`;
@@ -120,6 +128,11 @@ document.addEventListener('click', e => {
     if (kind === 'd') state.days[a].moves.splice(+b, 1); else state.workouts = state.workouts.filter(w => w.id !== a);
     save(); render();
   }
+});
+document.addEventListener('change', e => {
+  const s = e.target.closest('[data-tset]'); if (!s) return;
+  const [, k, i] = s.dataset.tset.split(':');
+  state.days[k].moves[+i].t = s.value; save(); render();
 });
 document.addEventListener('submit', e => {
   if (e.target.id !== 'f-train') return;
@@ -147,6 +160,12 @@ views.heute = () => {
     <div class="meals">${MEALS.map(m => `<button class="meal ${t.meals[m.k] ? 'on' : ''}" data-meal="${m.k}">
       <span class="mico">${m.ico}</span><span>${m.label}</span><span class="check">${t.meals[m.k] ? '✓' : ''}</span></button>`).join('')}</div>
     <button class="calm ${t.calm ? 'on' : ''}" data-calm><span class="mico">🌙</span><span class="ctxt"><b>Ruhiger Abend</b><small>Heute Abend gut auf mich geachtet</small></span><span class="check">${t.calm ? '✓' : ''}</span></button>
+
+    <div class="section-title">Jeden Tag</div>
+    <div class="daily">${DAILY.map(d => { const ok = did(d.k)(dayKey(0)), n = streak(did(d.k));
+      return `<button class="dly ${ok ? 'on' : ''}" data-daily="${d.k}"><span class="mico">${d.ico}</span>
+        <span class="ctxt"><b>${d.label}</b><small>${ok ? 'Heute erledigt' : 'Timer starten ›'} · ${n} ${n === 1 ? 'Tag' : 'Tage'} in Folge</small></span>
+        <span class="check">${ok ? '✓' : ''}</span></button>`; }).join('')}</div>
 
     ${t.moves.length ? `<div class="section-title">Heute bewegt</div><div class="list">${t.moves.map((x, i) => {
       const mv = typeOf(x.t);
@@ -181,9 +200,9 @@ views.heute = () => {
 // ---------- Motivator-Seite ----------
 // Jede Auswahl startet einen passenden Timer; ist er durch, zählt es als „Motivator geschafft“.
 const MOT_TIMERS = {
-  gym: { prep: 10, work: 600, rest: 0, rounds: 1, circles: 1, circleRest: 0, cool: 0, names: ['Gymnastik'] },
-  bag: { prep: 10, work: 180, rest: 60, rounds: 3, circles: 1, circleRest: 0, cool: 0, names: ['Sandsack'] },
-  run: { prep: 10, work: 1200, rest: 0, rounds: 1, circles: 1, circleRest: 0, cool: 0, names: ['Laufen'] },
+  gym: { prep: 10, work: 600, rest: 0, rounds: 1, circles: 1, circleRest: 0, cool: 0, names: ['Gymnastik'], kind: 'gym' },
+  bag: { prep: 10, work: 180, rest: 60, rounds: 3, circles: 1, circleRest: 0, cool: 0, names: ['Sandsack'], kind: 'bag' },
+  run: { prep: 10, work: 1200, rest: 0, rounds: 1, circles: 1, circleRest: 0, cool: 0, names: ['Laufen'], kind: 'run' },
 };
 MOVES.find(m => m.k === 'gym').hint = '10 Minuten dehnen und mobilisieren';
 MOVES.find(m => m.k === 'timer').hint = 'Dein Intervall-Timer, wie eingestellt';
@@ -205,10 +224,10 @@ titles.motivator = 'Motivator';
 let motivatorTimer = null;
 window.onTimerDone = cfg => {
   if (motivatorTimer && cfg === motivatorTimer.cfg) {
-    logMove(motivatorTimer.k, true, cfgMinutes(cfg));
+    logMove(cfg.kind || motivatorTimer.k, true, cfgMinutes(cfg), cfg.label);
     motMsg = DONE_CHEERS[Math.floor(Math.random() * DONE_CHEERS.length)];
     current = 'motivator';
-  } else logMove('timer', false, cfgMinutes(cfg));
+  } else logMove(cfg.kind || 'timer', false, cfgMinutes(cfg), cfg.label);
   motivatorTimer = null; render();
 };
 
@@ -232,6 +251,9 @@ document.addEventListener('click', e => {
 document.addEventListener('click', e => {
   if (e.target.closest('#t-start')) motivatorTimer = null;
   if (e.target.closest('#mot-open')) { motMsg = ''; current = 'motivator'; window.scrollTo(0, 0); return render(); }
+  const dl = e.target.closest('[data-daily]');
+  if (dl) { current = 'timer'; render(); const g = DAILY.find(d => d.k === dl.dataset.daily).group;
+    document.querySelectorAll('[data-bi]')[0] && document.querySelector(`[data-bi="${g}:0"]`)?.closest('.list')?.previousElementSibling?.scrollIntoView({ behavior: 'smooth' }); return; }
   if (e.target.closest('[data-calm]')) { const d = day(dayKey(0)); d.calm = !d.calm; save(); render(); return; }
   const m = e.target.closest('[data-meal]');
   if (m) { const d = day(dayKey(0)); d.meals[m.dataset.meal] = !d.meals[m.dataset.meal]; save(); render(); return; }
